@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BitBento - Restaurant Order Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>🍱 BitBento Order Dashboard</h1>
+                <div class="header-stats">
+                    <div class="stat-badge">
+                        <span class="stat-label">Active Orders</span>
+                        <span class="stat-value" id="activeCount">0</span>
+                    </div>
+                    <div class="connection-status" id="connectionStatus">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Connecting...</span>
+                    </div>
+                    <a href="/admin" style="padding: 10px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">📊 Analytics</a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs">
+            <button class="tab-btn active" data-filter="all">All Orders</button>
+            <button class="tab-btn" data-filter="pending">Pending</button>
+            <button class="tab-btn" data-filter="acknowledged">Acknowledged</button>
+            <button class="tab-btn" data-filter="preparing">Preparing</button>
+            <button class="tab-btn" data-filter="completed">Completed</button>
+        </div>
+
+        <!-- Orders Grid -->
+        <main class="orders-container" id="ordersContainer">
+            <!-- Orders will be dynamically inserted here -->
+        </main>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyState">
+            <div class="empty-icon">📭</div>
+            <h2>No Orders Yet</h2>
+            <p>Orders from VAPI will appear here in real-time</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
