@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BitBento - Restaurant Order Dashboard</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=3.0">
 </head>
 <body>
     <div class="container">
@@ -28,15 +28,42 @@
 
         <!-- Filter Tabs -->
         <div class="filter-tabs">
-            <button class="tab-btn active" data-filter="all">All Orders</button>
-            <button class="tab-btn" data-filter="pending">Pending</button>
-            <button class="tab-btn" data-filter="acknowledged">Acknowledged</button>
-            <button class="tab-btn" data-filter="preparing">Preparing</button>
-            <button class="tab-btn" data-filter="completed">Completed</button>
+            <button class="tab-btn active" data-filter="active">🎯 Active Orders</button>
+            <button class="tab-btn" data-filter="all">📋 All Orders</button>
+            <button class="tab-btn" data-filter="pending">🔴 Pending</button>
+            <button class="tab-btn" data-filter="acknowledged">🟠 Acknowledged</button>
+            <button class="tab-btn" data-filter="preparing">🔵 Preparing</button>
+            <button class="tab-btn" data-filter="completed">✅ Completed</button>
+            <button class="tab-btn" data-filter="cancelled">❌ Cancelled</button>
         </div>
 
-        <!-- Orders Grid -->
-        <main class="orders-container" id="ordersContainer">
+        <!-- Kanban Board -->
+        <div class="kanban-board" id="kanbanBoard">
+            <div class="kanban-column" data-status="pending">
+                <div class="column-header">
+                    <h3>🔴 Pending</h3>
+                    <span class="column-count" id="pendingCount">0</span>
+                </div>
+                <div class="column-content" id="pendingColumn"></div>
+            </div>
+            <div class="kanban-column" data-status="acknowledged">
+                <div class="column-header">
+                    <h3>🟠 Acknowledged</h3>
+                    <span class="column-count" id="acknowledgedCount">0</span>
+                </div>
+                <div class="column-content" id="acknowledgedColumn"></div>
+            </div>
+            <div class="kanban-column" data-status="preparing">
+                <div class="column-header">
+                    <h3>🔵 Preparing</h3>
+                    <span class="column-count" id="preparingCount">0</span>
+                </div>
+                <div class="column-content" id="preparingColumn"></div>
+            </div>
+        </div>
+
+        <!-- List View (for other filters) -->
+        <main class="orders-container" id="ordersContainer" style="display: none;">
             <!-- Orders will be dynamically inserted here -->
         </main>
 
@@ -46,9 +73,15 @@
             <h2>No Orders Yet</h2>
             <p>Orders from VAPI will appear here in real-time</p>
         </div>
+        
+        <!-- Order Details Modal -->
+        <div class="modal" id="orderModal">
+            <div class="modal-overlay" onclick="closeOrderModal()"></div>
+            <div class="modal-content" id="modalContent"></div>
+        </div>
     </div>
 
     <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=3.1"></script>
 </body>
 </html>

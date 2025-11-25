@@ -77,7 +77,7 @@ app.get('/api/orders/:id', (req, res) => {
 // Create new order (VAPI webhook endpoint)
 app.post('/api/orders', (req, res) => {
   try {
-    const { customer_phone, items, special_instructions, orderType, address } = req.body;
+    const { customer_phone, items, special_instructions, orderType, address, payment_status, is_partial } = req.body;
     
     // Validate required fields
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -93,9 +93,13 @@ app.post('/api/orders', (req, res) => {
       customer_phone,
       orderType,
       address,
+      payment_status,
+      is_partial,
       items,
       special_instructions
     };
+    
+    console.log('📥 Received order data:', { payment_status, is_partial, orderType });
     
     // Save to database
     const newOrder = dbOperations.createOrder(orderData);
@@ -155,6 +159,40 @@ app.put('/api/orders/:id', (req, res) => {
     });
   } catch (error) {
     console.error('Error updating order:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Update payment status
+app.put('/api/orders/:id/payment', (req, res) => {
+  try {
+    const { payment_status } = req.body;
+    
+    if (!payment_status) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Payment status is required' 
+      });
+    }
+    
+    const updatedOrder = dbOperations.updatePaymentStatus(req.params.id, payment_status);
+    
+    if (!updatedOrder) {
+      return res.status(404).json({ success: false, error: 'Order not found' });
+    }
+    
+    // Broadcast update to all terminals
+    io.emit('order:updated', updatedOrder);
+    
+    console.log('💳 Payment status updated:', updatedOrder.order_number, '→', payment_status);
+    
+    res.json({ 
+      success: true, 
+      data: updatedOrder,
+      message: 'Payment status updated successfully' 
+    });
+  } catch (error) {
+    console.error('Error updating payment status:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

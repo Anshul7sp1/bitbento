@@ -188,6 +188,70 @@ body {
     }
 }
 
+.header-badges {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.attention-badge {
+    padding: 6px 12px;
+    background: #ff6b6b;
+    color: white;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 10px rgba(255, 107, 107, 0.5);
+}
+
+/* Only flash for pending orders */
+.order-card[data-status="pending"] .attention-badge {
+    animation: flashAttention 1.5s infinite;
+}
+
+/* Acknowledged orders get orange badge without animation */
+.order-card:not([data-status="pending"]) .attention-badge {
+    background: #ffa94d;
+    box-shadow: 0 0 5px rgba(255, 169, 77, 0.3);
+    animation: none;
+}
+
+@keyframes flashAttention {
+    0%, 100% {
+        background: #ff6b6b;
+        box-shadow: 0 0 10px rgba(255, 107, 107, 0.5);
+    }
+    50% {
+        background: #ff8787;
+        box-shadow: 0 0 20px rgba(255, 107, 107, 0.8);
+    }
+}
+
+.order-card.needs-attention[data-status="pending"] {
+    border: 3px solid #ff6b6b;
+    animation: pulseCard 2s infinite;
+    box-shadow: 0 0 20px rgba(255, 107, 107, 0.4);
+}
+
+.order-card.needs-attention:not([data-status="pending"]) {
+    border: 2px solid #ffa94d;
+    box-shadow: 0 2px 8px rgba(255, 169, 77, 0.2);
+}
+
+@keyframes pulseCard {
+    0%, 100% {
+        box-shadow: 0 0 20px rgba(255, 107, 107, 0.4);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 30px rgba(255, 107, 107, 0.6);
+        transform: scale(1.02);
+    }
+}
+
 .order-header {
     display: flex;
     justify-content: space-between;
@@ -244,6 +308,34 @@ body {
     margin-bottom: 16px;
     font-size: 14px;
     color: #718096;
+}
+
+.payment-status.pending_online {
+    color: #ff6b6b;
+    font-weight: 700;
+}
+
+/* Only flash payment status for pending orders */
+.order-card[data-status="pending"] .payment-status.pending_online {
+    animation: flashText 1s infinite;
+}
+
+@keyframes flashText {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.partial-tag {
+    background: #fff3bf;
+    border-left: 3px solid #ff6b6b;
+    padding: 8px 12px !important;
+    border-radius: 4px;
+    font-weight: 700 !important;
+    color: #c92a2a !important;
+}
+
+.partial-tag span {
+    color: #c92a2a !important;
 }
 
 .order-meta-item {
@@ -346,6 +438,203 @@ body {
 .action-btn.cancel {
     background: #fc8181;
     color: #742a2a;
+}
+
+/* Kanban Board */
+.kanban-board {
+    display: flex;
+    gap: 20px;
+    padding: 20px 0;
+    overflow-x: auto;
+    min-height: 500px;
+}
+
+.kanban-column {
+    flex: 1;
+    min-width: 300px;
+    background: #f8f9fa;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.column-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.column-header h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #2d3748;
+}
+
+.column-count {
+    background: #fff;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 14px;
+    color: #4a5568;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.column-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+}
+
+/* Compact Order Tile */
+.order-tile {
+    background: white;
+    border-radius: 8px;
+    padding: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    cursor: pointer;
+    transition: all 0.3s;
+    border-left: 4px solid #cbd5e0;
+}
+
+.order-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.order-tile.needs-attention {
+    border-left-color: #ff6b6b;
+    background: #fff5f5;
+}
+
+.order-tile.needs-attention[data-status="pending"] {
+    animation: tilePulse 2s infinite;
+}
+
+@keyframes tilePulse {
+    0%, 100% { box-shadow: 0 2px 4px rgba(255, 107, 107, 0.2); }
+    50% { box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4); }
+}
+
+.tile-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.tile-order-number {
+    font-weight: 700;
+    font-size: 14px;
+    color: #2d3748;
+}
+
+.tile-time {
+    font-size: 12px;
+    color: #718096;
+}
+
+.tile-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: #4a5568;
+}
+
+.tile-info-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tile-items-count {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: #718096;
+    font-weight: 600;
+}
+
+.tile-attention-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #ff6b6b;
+    color: white;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-top: 6px;
+}
+
+/* Modal */
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10000;
+}
+
+.modal.show {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+}
+
+.modal-content {
+    position: relative;
+    background: white;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 600px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    z-index: 10001;
+}
+
+.modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: #e2e8f0;
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+}
+
+.modal-close:hover {
+    background: #cbd5e0;
+    transform: rotate(90deg);
 }
 
 /* Empty State */

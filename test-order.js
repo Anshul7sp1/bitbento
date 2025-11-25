@@ -13,16 +13,20 @@ const sampleOrders = [
     ],
     special_instructions: 'Extra cheese on pizza, no croutons in salad',
     orderType: "delivery",
-    address: "123 Main St, Anytown, USA"
+    address: "123 Main St, Anytown, USA",
+    payment_status: "pending_online",
+    is_partial: false
   },
   {
     customer_phone: '+1-555-0102',
     items: [
       { name: 'Chicken Burger', quantity: 1 },
-      { name: 'French Fries', quantity: 2 },
-      { name: 'Coca Cola', quantity: 2 }
+      { name: 'French Fries', quantity: 2 }
     ],
-    orderType: "takeaway"
+    special_instructions: 'No onions - PARTIAL ORDER: Customer will call back for drinks',
+    orderType: "takeaway",
+    payment_status: "cod",
+    is_partial: true
   },
   {
     customer_phone: '+1-555-0103',
@@ -32,7 +36,9 @@ const sampleOrders = [
     ],
     special_instructions: null,
     orderType: "delivery",
-    address: "123 Main St, Anytown, USA"
+    address: "456 Oak Avenue",
+    payment_status: "cod",
+    is_partial: false
   },
   {
     customer_phone: '+1-555-0104',
@@ -42,7 +48,10 @@ const sampleOrders = [
       { name: 'Mango Sticky Rice', quantity: 1 }
     ],
     special_instructions: 'Make it spicy!',
-    orderType: "takeaway"
+    orderType: "delivery",
+    address: "789 Pine Road, Building C",
+    payment_status: "pending_online",
+    is_partial: false
   },
   {
     customer_phone: '+1-555-0105',
@@ -52,7 +61,9 @@ const sampleOrders = [
       { name: 'Lemon Water', quantity: 1 }
     ],
     special_instructions: 'Low sodium, please',
-    orderType: "takeaway"
+    orderType: "takeaway",
+    payment_status: "cod",
+    is_partial: false
   }
 ];
 

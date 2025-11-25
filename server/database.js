@@ -20,11 +20,23 @@ const createOrdersTable = () => {
       status TEXT DEFAULT 'pending',
       orderType TEXT,
       address TEXT,
+      payment_status TEXT DEFAULT 'cod',
+      is_partial INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `;
   db.exec(sql);
+  
+  // Add new columns to existing tables if they don't exist
+  try {
+    db.exec(`ALTER TABLE orders ADD COLUMN payment_status TEXT DEFAULT 'cod'`);
+  } catch (e) { /* Column already exists */ }
+  
+  try {
+    db.exec(`ALTER TABLE orders ADD COLUMN is_partial INTEGER DEFAULT 0`);
+  } catch (e) { /* Column already exists */ }
+  
   console.log('✅ Orders table ready');
 };
 
@@ -36,9 +48,15 @@ const dbOperations = {
   // Create new order
   createOrder: (orderData) => {
     const stmt = db.prepare(`
-      INSERT INTO orders (order_number, customer_phone, items, special_instructions, status, orderType, address)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO orders (order_number, customer_phone, items, special_instructions, status, orderType, address, payment_status, is_partial)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
+    
+    // Convert is_partial to integer (handle boolean, number, or undefined)
+    let isPartialValue = 0;
+    if (orderData.is_partial === true || orderData.is_partial === 1 || orderData.is_partial === '1') {
+      isPartialValue = 1;
+    }
     
     const info = stmt.run(
       orderData.order_number,
@@ -46,8 +64,10 @@ const dbOperations = {
       JSON.stringify(orderData.items),
       orderData.special_instructions || null,
       'pending',
-      orderData.orderType,
-      orderData.address
+      orderData.orderType || 'delivery',
+      orderData.address || null,
+      orderData.payment_status || 'cod',
+      isPartialValue
     );
     
     return dbOperations.getOrderById(info.lastInsertRowid);
@@ -85,6 +105,23 @@ const dbOperations = {
     `);
     
     const info = stmt.run(status, id);
+    
+    if (info.changes === 0) {
+      return null;
+    }
+    
+    return dbOperations.getOrderById(id);
+  },
+
+  // Update payment status
+  updatePaymentStatus: (id, paymentStatus) => {
+    const stmt = db.prepare(`
+      UPDATE orders 
+      SET payment_status = ?, updated_at = CURRENT_TIMESTAMP 
+      WHERE id = ?
+    `);
+    
+    const info = stmt.run(paymentStatus, id);
     
     if (info.changes === 0) {
       return null;
