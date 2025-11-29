@@ -11,7 +11,8 @@ const attentionOrders = [
     items: [
       { name: 'Test Pizza', quantity: 1 }
     ],
-    special_instructions: 'TEST ORDER - Pending Online Payment'
+    special_instructions: 'TEST ORDER - Pending Online Payment',
+    confidence_score: 0.94
   },
   {
     customer_phone: '+1-555-8888',
@@ -21,7 +22,8 @@ const attentionOrders = [
     items: [
       { name: 'Test Burger', quantity: 1 }
     ],
-    special_instructions: 'TEST ORDER - Partial Order (Agent transferred to human)'
+    special_instructions: 'TEST ORDER - Partial Order (Agent transferred to human)',
+    confidence_score: 0.68
   }
 ];
 

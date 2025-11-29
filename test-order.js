@@ -15,7 +15,8 @@ const sampleOrders = [
     orderType: "delivery",
     address: "123 Main St, Anytown, USA",
     payment_status: "pending_online",
-    is_partial: false
+    is_partial: false,
+    confidence_score: 0.92
   },
   {
     customer_phone: '+1-555-0102',
@@ -26,7 +27,8 @@ const sampleOrders = [
     special_instructions: 'No onions - PARTIAL ORDER: Customer will call back for drinks',
     orderType: "takeaway",
     payment_status: "cod",
-    is_partial: true
+    is_partial: true,
+    confidence_score: 0.75
   },
   {
     customer_phone: '+1-555-0103',
@@ -38,7 +40,8 @@ const sampleOrders = [
     orderType: "delivery",
     address: "456 Oak Avenue",
     payment_status: "cod",
-    is_partial: false
+    is_partial: false,
+    confidence_score: 0.98
   },
   {
     customer_phone: '+1-555-0104',
@@ -51,7 +54,8 @@ const sampleOrders = [
     orderType: "delivery",
     address: "789 Pine Road, Building C",
     payment_status: "pending_online",
-    is_partial: false
+    is_partial: false,
+    confidence_score: 0.88
   },
   {
     customer_phone: '+1-555-0105',

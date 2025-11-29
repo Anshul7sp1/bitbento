@@ -281,6 +281,27 @@ body {
     color: #c53030;
 }
 
+.order-status.confirmed {
+    background: #feebc8;
+    color: #c05621;
+}
+
+.order-status.fulfilled {
+    background: #c6f6d5;
+    color: #22543d;
+}
+
+.order-status.posted_on_pos {
+    background: #e9d8fd;
+    color: #6b46c1;
+}
+
+.order-status.cancelled {
+    background: #e2e8f0;
+    color: #4a5568;
+}
+
+/* Legacy status styles for backward compatibility */
 .order-status.acknowledged {
     background: #feebc8;
     color: #c05621;
@@ -294,11 +315,6 @@ body {
 .order-status.completed {
     background: #c6f6d5;
     color: #22543d;
-}
-
-.order-status.cancelled {
-    background: #e2e8f0;
-    color: #4a5568;
 }
 
 .order-meta {

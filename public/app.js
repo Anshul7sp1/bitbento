@@ -23,7 +23,14 @@ class Order {
     }
 
     needsAttention() {
-        return this.paymentStatus === 'pending_online' || this.isPartial;
+        // Don't need attention if already posted on POS
+        if (this.status === 'posted_on_pos') return false;
+        
+        // Don't need attention if payment already received
+        if (this.paymentStatus === 'online') return false;
+        
+        // Need attention if payment is pending or if it's a partial order (and still pending)
+        return this.paymentStatus === 'pending_online' || (this.isPartial && this.status === 'pending');
     }
 
     getTimeAgo() {
@@ -44,7 +51,7 @@ class Order {
     }
 
     isActive() {
-        return ['pending', 'acknowledged', 'preparing'].includes(this.status);
+        return ['pending', 'confirmed'].includes(this.status);
     }
 }
 
@@ -129,8 +136,9 @@ class OrderStore {
 // ============================================
 
 class OrderAPI {
-    static async fetchOrders() {
-        const response = await fetch('/api/orders');
+    static async fetchOrders(todayOnly = false) {
+        const endpoint = todayOnly ? '/api/orders/today' : '/api/orders';
+        const response = await fetch(endpoint);
         const result = await response.json();
         if (!result.success) throw new Error(result.error);
         return result.data;
@@ -158,15 +166,6 @@ class OrderAPI {
         const result = await response.json();
         if (!result.success) throw new Error(result.error);
         return result.data;
-    }
-
-    static async deleteOrder(orderId) {
-        const response = await fetch(`/api/orders/${orderId}`, {
-            method: 'DELETE'
-        });
-        
-        const result = await response.json();
-        if (!result.success) throw new Error(result.error);
     }
 }
 
@@ -230,18 +229,11 @@ class OrderCardComponent {
                         <span>${order.orderType === 'delivery' ? '🚚' : '🍽️'}</span>
                         <span>${order.orderType === 'delivery' ? 'Delivery' : 'Takeaway'}</span>
                     </div>
-                    <div class="order-meta-item" style="${order.paymentStatus === 'pending_online' ? 'flex-wrap: wrap; gap: 8px;' : ''}">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span>💳</span>
-                            <span class="payment-status ${order.paymentStatus}">
-                                ${order.paymentStatus === 'cod' ? 'COD' : order.paymentStatus === 'online' ? 'Online (Paid)' : 'Pending Online'}
-                            </span>
-                        </div>
-                        ${order.paymentStatus === 'pending_online' ? `
-                            <button class="payment-received-btn" data-order-id="${order.id}" data-action="payment-received">
-                                ✓ Payment Received
-                            </button>
-                        ` : ''}
+                    <div class="order-meta-item">
+                        <span>💳</span>
+                        <span class="payment-status ${order.paymentStatus}">
+                            ${order.paymentStatus === 'cod' ? 'COD' : order.paymentStatus === 'online' ? 'Online (Paid)' : 'Pending Online'}
+                        </span>
                     </div>
                     ${order.isPartial ? `
                         <div class="order-meta-item partial-tag">
@@ -294,68 +286,56 @@ class ActionButtonsComponent {
         const status = order.status;
         const isPartial = order.isPartial;
         
-        // Partial orders have different workflow
+        // Partial orders: pending -> posted_on_pos
         if (isPartial) {
             if (status === 'pending') {
                 return `
-                    <button class="action-btn acknowledge" data-order-id="${orderId}" data-status="acknowledged">
-                        ✓ Acknowledge
-                    </button>
-                    <button class="action-btn cancel" data-order-id="${orderId}" data-status="cancelled">
-                        ✕ Cancel
-                    </button>
-                `;
-            } else if (status === 'acknowledged') {
-                return `
-                    <button class="action-btn resolve-partial" data-order-id="${orderId}" data-action="resolve-partial">
-                        ✓ Posted on POS
+                    <button class="action-btn post-pos" data-order-id="${orderId}" data-status="posted_on_pos">
+                        📝 Posted on POS
                     </button>
                     <button class="action-btn cancel" data-order-id="${orderId}" data-status="cancelled">
                         ✕ Cancel
                     </button>
                 `;
             } else {
-                return `
-                    <button class="action-btn cancel" data-order-id="${orderId}" data-action="delete">
-                        🗑️ Remove
-                    </button>
-                `;
+                // posted_on_pos or cancelled - no actions
+                return '';
             }
         }
         
-        // Normal workflow for non-partial orders
+        // Normal workflow: pending -> confirmed -> fulfilled
         switch (status) {
             case 'pending':
+                // If payment is pending, show Payment Received button instead of Confirm
+                if (order.paymentStatus === 'pending_online') {
+                    return `
+                        <button class="action-btn payment-received" data-order-id="${orderId}" data-action="payment-received">
+                            💳 Payment Received
+                        </button>
+                        <button class="action-btn cancel" data-order-id="${orderId}" data-status="cancelled">
+                            ✕ Cancel
+                        </button>
+                    `;
+                }
                 return `
-                    <button class="action-btn acknowledge" data-order-id="${orderId}" data-status="acknowledged">
-                        ✓ Acknowledge
+                    <button class="action-btn confirm" data-order-id="${orderId}" data-status="confirmed">
+                        ✓ Confirm Order
                     </button>
                     <button class="action-btn cancel" data-order-id="${orderId}" data-status="cancelled">
                         ✕ Cancel
                     </button>
                 `;
-            case 'acknowledged':
+            case 'confirmed':
                 return `
-                    <button class="action-btn preparing" data-order-id="${orderId}" data-status="preparing">
-                        🍳 Start Preparing
-                    </button>
-                    <button class="action-btn cancel" data-order-id="${orderId}" data-status="cancelled">
-                        ✕ Cancel
+                    <button class="action-btn fulfill" data-order-id="${orderId}" data-status="fulfilled">
+                        ✅ Order Fulfilled
                     </button>
                 `;
-            case 'preparing':
-                return `
-                    <button class="action-btn complete" data-order-id="${orderId}" data-status="completed">
-                        ✓ Complete
-                    </button>
-                `;
-            case 'completed':
+            case 'fulfilled':
+            case 'posted_on_pos':
             case 'cancelled':
-                return `
-                    <button class="action-btn cancel" data-order-id="${orderId}" data-action="delete">
-                        🗑️ Remove
-                    </button>
-                `;
+                // No actions for completed states
+                return '';
             default:
                 return '';
         }
@@ -367,18 +347,19 @@ class ActionButtonsComponent {
 // ============================================
 
 class UIManager {
-    constructor(store) {
+    constructor(store, onReloadOrders = null) {
         this.store = store;
+        this.onReloadOrders = onReloadOrders;
         this.elements = {
             kanbanBoard: document.getElementById('kanbanBoard'),
             ordersContainer: document.getElementById('ordersContainer'),
             emptyState: document.getElementById('emptyState'),
             pendingColumn: document.getElementById('pendingColumn'),
-            acknowledgedColumn: document.getElementById('acknowledgedColumn'),
-            preparingColumn: document.getElementById('preparingColumn'),
+            confirmedColumn: document.getElementById('confirmedColumn'),
+            fulfilledColumn: document.getElementById('fulfilledColumn'),
             pendingCount: document.getElementById('pendingCount'),
-            acknowledgedCount: document.getElementById('acknowledgedCount'),
-            preparingCount: document.getElementById('preparingCount'),
+            confirmedCount: document.getElementById('confirmedCount'),
+            fulfilledCount: document.getElementById('fulfilledCount'),
             activeCount: document.getElementById('activeCount'),
             orderModal: document.getElementById('orderModal'),
             modalContent: document.getElementById('modalContent'),
@@ -392,8 +373,9 @@ class UIManager {
     initializeEventListeners() {
         // Filter tabs
         this.elements.filterTabs.forEach(tab => {
-            tab.addEventListener('click', () => {
-                this.handleFilterChange(tab.dataset.filter);
+            tab.addEventListener('click', async () => {
+                console.log('Filter clicked:', tab.dataset.filter);
+                await this.handleFilterChange(tab.dataset.filter);
             });
         });
         
@@ -421,8 +403,40 @@ class UIManager {
         });
     }
 
-    handleFilterChange(filter) {
-        this.store.setFilter(filter);
+    async handleFilterChange(filter) {
+        try {
+            console.log('handleFilterChange called with:', filter);
+            const previousFilter = this.store.currentFilter;
+            const wasActive = previousFilter === 'active';
+            const isActive = filter === 'active';
+            
+            console.log('Previous filter:', previousFilter, 'New filter:', filter);
+            console.log('Was active:', wasActive, 'Is active:', isActive);
+            
+            // Update tabs immediately for visual feedback
+            this.elements.filterTabs.forEach(tab => {
+                if (tab.dataset.filter === filter) {
+                    tab.classList.add('active');
+                } else {
+                    tab.classList.remove('active');
+                }
+            });
+            
+            // If switching between active (kanban/today) and other filters (all orders)
+            // we need to reload the orders first
+            if (wasActive !== isActive && this.onReloadOrders) {
+                console.log('Reloading orders, todayOnly:', isActive);
+                await this.onReloadOrders(isActive);
+            }
+            
+            // Set the filter after loading orders (this will trigger render)
+            console.log('Setting filter to:', filter);
+            this.store.setFilter(filter);
+            console.log('Filter change complete');
+        } catch (error) {
+            console.error('Error changing filter:', error);
+            alert('Error changing filter: ' + error.message);
+        }
     }
 
     updateFilterTabs() {
@@ -452,37 +466,43 @@ class UIManager {
         this.elements.kanbanBoard.style.display = 'flex';
         this.elements.ordersContainer.style.display = 'none';
         
+        // Always hide empty state first when showing Kanban
+        this.elements.emptyState.classList.remove('show');
+        
         const pendingOrders = this.store.getOrdersByStatus('pending');
-        const acknowledgedOrders = this.store.getOrdersByStatus('acknowledged');
-        const preparingOrders = this.store.getOrdersByStatus('preparing');
+        const confirmedOrders = this.store.getOrdersByStatus('confirmed');
+        const fulfilledOrders = this.store.getOrdersByStatus('fulfilled');
         
         // Update counts
         this.elements.pendingCount.textContent = pendingOrders.length;
-        this.elements.acknowledgedCount.textContent = acknowledgedOrders.length;
-        this.elements.preparingCount.textContent = preparingOrders.length;
+        this.elements.confirmedCount.textContent = confirmedOrders.length;
+        this.elements.fulfilledCount.textContent = fulfilledOrders.length;
         
         // Render tiles
         this.elements.pendingColumn.innerHTML = pendingOrders.map(order => 
             OrderTileComponent.render(order)
         ).join('');
         
-        this.elements.acknowledgedColumn.innerHTML = acknowledgedOrders.map(order => 
+        this.elements.confirmedColumn.innerHTML = confirmedOrders.map(order => 
             OrderTileComponent.render(order)
         ).join('');
         
-        this.elements.preparingColumn.innerHTML = preparingOrders.map(order => 
+        this.elements.fulfilledColumn.innerHTML = fulfilledOrders.map(order => 
             OrderTileComponent.render(order)
         ).join('');
         
         // Add click listeners to tiles
         this.attachTileListeners();
         
-        // Show/hide empty state
-        const totalActive = pendingOrders.length + acknowledgedOrders.length + preparingOrders.length;
+        // Only show empty state if truly no active orders
+        const totalActive = pendingOrders.length + confirmedOrders.length + fulfilledOrders.length;
         if (totalActive === 0) {
-            this.elements.emptyState.classList.add('show');
-        } else {
-            this.elements.emptyState.classList.remove('show');
+            // Small delay to ensure Kanban is rendered first
+            setTimeout(() => {
+                if (this.store.currentFilter === 'active' && totalActive === 0) {
+                    this.elements.emptyState.classList.add('show');
+                }
+            }, 50);
         }
     }
 
@@ -539,10 +559,11 @@ class UIManager {
         btn.disabled = true;
         
         try {
-            if (action === 'delete' || action === 'resolve-partial') {
-                await OrderAPI.deleteOrder(orderId);
-            } else if (action === 'payment-received') {
+            if (action === 'payment-received') {
+                // Update payment status to online
                 await OrderAPI.updatePaymentStatus(orderId, 'online');
+                // Automatically confirm the order after payment received
+                await OrderAPI.updateOrderStatus(orderId, 'confirmed');
             } else if (status) {
                 await OrderAPI.updateOrderStatus(orderId, status);
             }
@@ -584,7 +605,35 @@ class SocketManager {
     constructor(store) {
         this.store = store;
         this.socket = io();
+        this.openPopups = []; // Track open popup windows
+        this.audioEnabled = false;
+        this.notificationAudio = null;
+        this.reminderAudio = null;
+        this.reminderInterval = null;
+        this.initializeAudio();
         this.initializeListeners();
+        this.startPendingOrderReminder();
+    }
+
+    initializeAudio() {
+        try {
+            // Preload the notification audio file
+            this.notificationAudio = new Audio('/resources/double_ding.mp3');
+            this.notificationAudio.volume = 0.7;
+            this.notificationAudio.preload = 'auto';
+            
+            // Preload the reminder audio file
+            this.reminderAudio = new Audio('/resources/indicator_bell.mp3');
+            this.reminderAudio.volume = 0.5; // Slightly quieter for reminders
+            this.reminderAudio.preload = 'auto';
+            
+            // Enable audio immediately
+            this.audioEnabled = true;
+            console.log('🔔 Audio notifications and reminders enabled');
+            
+        } catch (e) {
+            console.error('Failed to initialize audio:', e);
+        }
     }
 
     initializeListeners() {
@@ -632,24 +681,113 @@ class SocketManager {
     }
 
     playNotificationSound() {
+        if (!this.notificationAudio) {
+            console.log('Audio not initialized');
+            return;
+        }
+        
         try {
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const oscillator = audioContext.createOscillator();
-            const gainNode = audioContext.createGain();
+            // Reset audio to beginning and play
+            this.notificationAudio.currentTime = 0;
+            const playPromise = this.notificationAudio.play();
             
-            oscillator.connect(gainNode);
-            gainNode.connect(audioContext.destination);
-            
-            oscillator.frequency.value = 800;
-            oscillator.type = 'sine';
-            
-            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-            
-            oscillator.start(audioContext.currentTime);
-            oscillator.stop(audioContext.currentTime + 0.5);
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    console.log('🔔 Notification sound played');
+                }).catch(e => {
+                    console.warn('⚠️ Audio playback failed:', e.message);
+                });
+            }
         } catch (e) {
-            console.log('Audio not available');
+            console.error('Audio playback error:', e);
+        }
+    }
+
+    showAudioBlockedNotification() {
+        // Create a temporary notification banner
+        const banner = document.createElement('div');
+        banner.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #ff6b6b;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 10000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            cursor: pointer;
+            animation: slideIn 0.3s ease-out;
+        `;
+        banner.innerHTML = '🔇 Click anywhere to enable notification sounds';
+        
+        // Add animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(400px); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+        
+        document.body.appendChild(banner);
+        
+        // Remove banner after 5 seconds or on click
+        const removeBanner = () => {
+            banner.style.animation = 'slideIn 0.3s ease-out reverse';
+            setTimeout(() => banner.remove(), 300);
+        };
+        
+        banner.addEventListener('click', removeBanner);
+        setTimeout(removeBanner, 5000);
+    }
+
+    startPendingOrderReminder() {
+        // Clear any existing interval
+        if (this.reminderInterval) {
+            clearInterval(this.reminderInterval);
+        }
+        
+        // Check for pending orders every 15 seconds
+        this.reminderInterval = setInterval(() => {
+            this.checkAndPlayReminder();
+        }, 30000); // 30 seconds
+        
+        console.log('⏰ Pending order reminder started (checks every 15 seconds)');
+    }
+
+    checkAndPlayReminder() {
+        // Get pending orders
+        const pendingOrders = this.store.getOrdersByStatus('pending');
+        
+        if (pendingOrders.length > 0) {
+            console.log(`⏰ Reminder: ${pendingOrders.length} pending order(s) waiting`);
+            this.playReminderSound();
+        }
+    }
+
+    playReminderSound() {
+        if (!this.reminderAudio || !this.audioEnabled) {
+            return;
+        }
+        
+        try {
+            // Reset audio to beginning and play
+            this.reminderAudio.currentTime = 0;
+            const playPromise = this.reminderAudio.play();
+            
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    console.log('🔔 Reminder bell played');
+                }).catch(e => {
+                    console.warn('⚠️ Reminder audio failed:', e.message);
+                });
+            }
+        } catch (e) {
+            console.error('Reminder audio error:', e);
         }
     }
 
@@ -664,15 +802,33 @@ class SocketManager {
             needsAttentionReasons.push('⚠️ Partial Order - Requires Human Assistance');
         }
         
-        const windowName = `AttentionPopup_${order.id}_${Date.now()}`;
-        const popupCount = document.querySelectorAll('[data-needs-attention="true"]').length;
-        const offset = (popupCount % 5) * 50;
-        const leftPos = 100 + offset;
-        const topPos = 100 + offset;
+        // Clean up closed popups from tracking array
+        this.openPopups = this.openPopups.filter(popup => popup && !popup.closed);
         
-        const popup = window.open('', windowName, `width=600,height=500,left=${leftPos},top=${topPos},resizable=yes,scrollbars=yes,status=yes,alwaysRaised=yes`);
+        const windowName = `AttentionPopup_${order.id}_${Date.now()}`;
+        const popupCount = this.openPopups.length;
+        const cascadeOffset = (popupCount % 5) * 60; // Cascade offset for multiple popups
+        
+        // Calculate position with proper cascade effect
+        const screenLeft = window.screenX || window.screenLeft || 0;
+        const screenTop = window.screenY || window.screenTop || 0;
+        const leftPos = screenLeft + 100 + cascadeOffset;
+        const topPos = screenTop + 100 + cascadeOffset;
+        
+        console.log(`Opening popup #${popupCount + 1} at position (${leftPos}, ${topPos})`);
+        
+        const popup = window.open('', windowName, `width=600,height=500,left=${leftPos},top=${topPos},screenX=${leftPos},screenY=${topPos},resizable=yes,scrollbars=yes,status=yes,alwaysRaised=yes`);
         
         if (popup) {
+            // Track this popup
+            this.openPopups.push(popup);
+            
+            // Force position using moveTo (more reliable across browsers)
+            try {
+                popup.moveTo(leftPos, topPos);
+            } catch (e) {
+                console.warn('Could not move popup window:', e);
+            }
             popup.document.write(`
                 <!DOCTYPE html>
                 <html>
@@ -825,7 +981,7 @@ class SocketManager {
 class Application {
     constructor() {
         this.store = new OrderStore();
-        this.ui = new UIManager(this.store);
+        this.ui = new UIManager(this.store, (todayOnly) => this.loadInitialOrders(todayOnly));
         this.socket = new SocketManager(this.store);
         
         // Expose for debugging
@@ -837,13 +993,17 @@ class Application {
         console.log('🍱 BitBento Order Management System - Initialized');
     }
 
-    async loadInitialOrders() {
+    async loadInitialOrders(todayOnly = true) {
         try {
-            const orders = await OrderAPI.fetchOrders();
+            // Clear existing orders before loading new ones
+            this.store.orders.clear();
+            
+            const orders = await OrderAPI.fetchOrders(todayOnly);
             orders.forEach(orderData => {
                 this.store.addOrder(orderData);
             });
-            console.log(`📦 Loaded ${orders.length} existing orders`);
+            const timeframe = todayOnly ? "today's" : "all";
+            console.log(`📦 Loaded ${orders.length} ${timeframe} orders`);
         } catch (error) {
             console.error('Failed to load orders:', error);
         }

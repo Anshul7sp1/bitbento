@@ -37,6 +37,10 @@ const createOrdersTable = () => {
     db.exec(`ALTER TABLE orders ADD COLUMN is_partial INTEGER DEFAULT 0`);
   } catch (e) { /* Column already exists */ }
   
+  try {
+    db.exec(`ALTER TABLE orders ADD COLUMN confidence_score REAL`);
+  } catch (e) { /* Column already exists */ }
+  
   console.log('✅ Orders table ready');
 };
 
@@ -48,8 +52,8 @@ const dbOperations = {
   // Create new order
   createOrder: (orderData) => {
     const stmt = db.prepare(`
-      INSERT INTO orders (order_number, customer_phone, items, special_instructions, status, orderType, address, payment_status, is_partial)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO orders (order_number, customer_phone, items, special_instructions, status, orderType, address, payment_status, is_partial, confidence_score)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     
     // Convert is_partial to integer (handle boolean, number, or undefined)
@@ -63,11 +67,12 @@ const dbOperations = {
       orderData.customer_phone || null,
       JSON.stringify(orderData.items),
       orderData.special_instructions || null,
-      'pending',
+      orderData.status || 'pending',
       orderData.orderType || 'delivery',
       orderData.address || null,
       orderData.payment_status || 'cod',
-      isPartialValue
+      isPartialValue,
+      orderData.confidence_score || null
     );
     
     return dbOperations.getOrderById(info.lastInsertRowid);
@@ -165,6 +170,21 @@ const dbOperations = {
   getOrdersByStatus: (status) => {
     const stmt = db.prepare('SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC');
     const orders = stmt.all(status);
+    
+    return orders.map(order => ({
+      ...order,
+      items: JSON.parse(order.items)
+    }));
+  },
+
+  // Get today's orders only
+  getTodaysOrders: () => {
+    const stmt = db.prepare(`
+      SELECT * FROM orders 
+      WHERE DATE(created_at) = DATE('now', 'localtime')
+      ORDER BY created_at DESC
+    `);
+    const orders = stmt.all();
     
     return orders.map(order => ({
       ...order,

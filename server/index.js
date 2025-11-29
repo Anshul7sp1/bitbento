@@ -23,12 +23,33 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use('/resources', express.static(path.join(__dirname, '..', 'resources')));
 
 // Generate unique order number
-const generateOrderNumber = () => {
-  const timestamp = Date.now().toString(36);
-  const random = Math.random().toString(36).substring(2, 7);
-  return `ORD-${timestamp}-${random}`.toUpperCase();
+const generateOrderNumber = (orderType = 'delivery', customerPhone = null) => {
+  // Determine prefix based on order type
+  const prefix = orderType === 'takeaway' ? 'TKW' : 'DLY';
+  
+  // Get current time in 12-hour format with AM/PM
+  const now = new Date();
+  let hours = now.getHours();
+  const minutes = now.getMinutes();
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  hours = hours ? hours : 12; // Convert 0 to 12
+  const timeStr = `${hours.toString().padStart(2, '0')}${minutes.toString().padStart(2, '0')}${ampm}`;
+  
+  // Get last 4 digits of phone number or use 0000
+  let phoneSuffix = '0000';
+  if (customerPhone) {
+    // Extract only digits from phone number
+    const digits = customerPhone.replace(/\D/g, '');
+    if (digits.length >= 4) {
+      phoneSuffix = digits.slice(-4);
+    }
+  }
+  
+  return `${prefix}-${timeStr}-${phoneSuffix}`;
 };
 
 // Socket.IO connection handling
@@ -58,6 +79,17 @@ app.get('/api/orders', (req, res) => {
   }
 });
 
+// Get today's orders only
+app.get('/api/orders/today', (req, res) => {
+  try {
+    const orders = dbOperations.getTodaysOrders();
+    res.json({ success: true, data: orders });
+  } catch (error) {
+    console.error('Error fetching today\'s orders:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Get single order
 app.get('/api/orders/:id', (req, res) => {
   try {
@@ -77,7 +109,7 @@ app.get('/api/orders/:id', (req, res) => {
 // Create new order (VAPI webhook endpoint)
 app.post('/api/orders', (req, res) => {
   try {
-    const { customer_phone, items, special_instructions, orderType, address, payment_status, is_partial } = req.body;
+    const { customer_phone, items, special_instructions, orderType, address, payment_status, is_partial, confidence_score } = req.body;
     
     // Validate required fields
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -87,19 +119,28 @@ app.post('/api/orders', (req, res) => {
       });
     }
     
+    // Determine initial status based on confidence score and payment method
+    let initialStatus = 'pending';
+    if (confidence_score && confidence_score > 0.95 && payment_status === 'cod') {
+      initialStatus = 'confirmed';
+      console.log('✨ High confidence COD order - auto-confirming (confidence: ' + confidence_score + ')');
+    }
+    
     // Create order data
     const orderData = {
-      order_number: generateOrderNumber(),
+      order_number: generateOrderNumber(orderType, customer_phone),
       customer_phone,
       orderType,
       address,
       payment_status,
       is_partial,
       items,
-      special_instructions
+      special_instructions,
+      status: initialStatus,
+      confidence_score
     };
     
-    console.log('📥 Received order data:', { payment_status, is_partial, orderType });
+    console.log('📥 Received order data:', { payment_status, is_partial, orderType, confidence_score, status: initialStatus });
     
     // Save to database
     const newOrder = dbOperations.createOrder(orderData);
@@ -133,7 +174,7 @@ app.put('/api/orders/:id', (req, res) => {
     }
     
     // Validate status
-    const validStatuses = ['pending', 'acknowledged', 'preparing', 'completed', 'cancelled'];
+    const validStatuses = ['pending', 'confirmed', 'fulfilled', 'posted_on_pos', 'cancelled'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ 
         success: false, 
