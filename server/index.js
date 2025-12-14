@@ -7,6 +7,7 @@ const path = require('path');
 const { dbOperations } = require('./database');
 const analytics = require('./analytics');
 const logger = require('./logger');
+const { printOrderReceipt } = require('./printOrderReceipt');
 
 const app = express();
 const server = http.createServer(app);
@@ -50,6 +51,70 @@ const generateOrderNumber = (orderType = 'delivery', customerPhone = null) => {
   }
   
   return `${prefix}-${timeStr}-${phoneSuffix}`;
+};
+
+// Convert order data to printer format
+const convertOrderToPrintFormat = (order) => {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-AU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  
+  // Calculate totals
+  const subtotal = order.items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  const gst = subtotal * 0.1; // 10% GST
+  const total = subtotal;
+  
+  return {
+    restaurantName: "BITBENTO",
+    address: "Your Restaurant Address",
+    phone: "PH: Your Phone Number",
+    abn: "ABN: Your ABN",
+    orderType: order.orderType === 'delivery' ? 'DELIVERY' : order.orderType === 'takeaway' ? 'PICK UP' : 'SHOP',
+    date: dateStr,
+    time: timeStr,
+    orderNumber: order.order_number,
+    takenBy: "SYSTEM",
+    estimatedTime: "",
+    isAsap: true,
+    customerName: order.customer_name || "",
+    customerPhone: order.customer_phone || "",
+    customerAddress: order.address || "",
+    customerSuburb: "",
+    items: order.items.map(item => ({
+      name: item.name,
+      price: item.price || 0,
+      quantity: item.quantity || 1,
+      modifiers: item.modifiers || []
+    })),
+    subtotal: subtotal,
+    gst: gst,
+    total: total,
+    tendered: total,
+    change: 0,
+    paymentMethod: order.payment_status === 'cod' ? 'CASH' : 'ONLINE',
+    isPaid: order.payment_status === 'online' || order.payment_status === 'cod',
+    footerMessage: "ENJOY YOUR MEAL!"
+  };
+};
+
+// Print order receipt to all printers
+const printOrder = async (order) => {
+  try {
+    console.log(`🖨️  Printing order ${order.order_number} to all printers...`);
+    const printData = convertOrderToPrintFormat(order);
+    const result = await printOrderReceipt(printData);
+    
+    if (result.success) {
+      console.log(`✅ Order ${order.order_number} printed to ${result.printedTo.length} printer(s)`);
+    } else {
+      console.log(`⚠️  Failed to print order ${order.order_number}:`, result.errors);
+    }
+    
+    return result;
+  } catch (error) {
+    console.error(`❌ Error printing order ${order.order_number}:`, error);
+    return { success: false, error: error.message };
+  }
 };
 
 // Socket.IO connection handling
@@ -150,6 +215,13 @@ app.post('/api/orders', (req, res) => {
     
     console.log('📦 New order created:', newOrder.order_number);
     
+    // Print receipt if order is confirmed
+    if (newOrder.status === 'confirmed') {
+      printOrder(newOrder).catch(err => {
+        console.error('Print error (non-blocking):', err);
+      });
+    }
+    
     res.status(201).json({ 
       success: true, 
       data: newOrder,
@@ -192,6 +264,13 @@ app.put('/api/orders/:id', (req, res) => {
     io.emit('order:updated', updatedOrder);
     
     console.log('✏️ Order updated:', updatedOrder.order_number, '→', status);
+    
+    // Print receipt if order status changed to confirmed
+    if (status === 'confirmed') {
+      printOrder(updatedOrder).catch(err => {
+        console.error('Print error (non-blocking):', err);
+      });
+    }
     
     res.json({ 
       success: true, 
