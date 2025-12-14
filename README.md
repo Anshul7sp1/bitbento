@@ -1,4 +1,4 @@
-# 🍱 BitBento - Restaurant Order Management System
+# 🍱 BitBento - Voice AI Restaurant Order Management System
 
 A real-time voice AI-powered restaurant order management system that integrates with VAPI to automate order taking and display orders across multiple terminals.
 
