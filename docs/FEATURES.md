@@ -45,28 +45,6 @@ Complete feature list and capabilities of the BitBento Restaurant Order Manageme
   - Browser-based notification
   - No external dependencies
 
-### Admin Dashboard (`/admin`)
-
-**For Managers and Owners**
-
-- **Today's Statistics**
-  - Total orders count
-  - Completed orders
-  - Active orders (in progress)
-  - Average processing time
-
-- **Hourly Distribution Chart**
-  - Visual bar chart
-  - Orders by hour
-  - Last 12 hours display
-  - Hover for details
-
-- **Popular Items**
-  - Top 10 most ordered items
-  - Order count for each item
-  - Ranked list display
-  - Real-time updates
-
 - **Auto-refresh**
   - Updates every 30 seconds
   - No manual refresh needed
@@ -141,26 +119,6 @@ Complete feature list and capabilities of the BitBento Restaurant Order Manageme
   - Prepared statements
   - Error handling
 
-### Analytics Engine
-
-- **Order Statistics**
-  - Count by status
-  - Date range filtering
-  - Total items calculation
-  - Custom queries
-
-- **Popular Items**
-  - Aggregation by item name
-  - Quantity summation
-  - Ranking algorithm
-  - Configurable limit
-
-- **Performance Metrics**
-  - Average processing time
-  - Order completion rate
-  - Hourly distribution
-  - Daily summaries
-
 ### Logging System
 
 - **Log Levels**
@@ -198,13 +156,8 @@ Complete feature list and capabilities of the BitBento Restaurant Order Manageme
   - POST /api/orders - Create
   - PUT /api/orders/:id - Update
   - DELETE /api/orders/:id - Delete
-  - GET /api/orders/status/:status - Filter
-
-- **Analytics Endpoints**
-  - GET /api/analytics/stats - Statistics
-  - GET /api/analytics/popular-items - Top items
-  - GET /api/analytics/summary - Daily summary
-  - GET /api/analytics/hourly - Hour distribution
+  - GET /api/orders?status=:status - Filter by status
+  - GET /api/orders?created=today - Filter by date
 
 ### Request/Response
 
@@ -491,20 +444,6 @@ Complete feature list and capabilities of the BitBento Restaurant Order Manageme
   - Easy to search
   - Export friendly
 
-### Analytics
-
-- **Business Metrics**
-  - Order volume
-  - Popular items
-  - Processing time
-  - Completion rate
-
-- **Operational Metrics**
-  - Server uptime
-  - Connection count
-  - Error rate
-  - Response time
-
 ---
 
 ## 🎁 Bonus Features
@@ -594,7 +533,6 @@ Complete feature list and capabilities of the BitBento Restaurant Order Manageme
 - ✅ Reduced errors
 - ✅ Better communication
 - ✅ Real-time updates
-- ✅ Analytics insights
 
 ### Customer Experience
 

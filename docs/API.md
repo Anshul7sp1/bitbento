@@ -272,11 +272,19 @@ socket.on('order:deleted', (data) => {
 Filter orders by their status.
 
 ```http
-GET /api/orders/status/:status
+GET /api/orders?status=:status
 ```
 
-**Parameters:**
-- `status` (path) - Order status (pending, acknowledged, preparing, completed, cancelled)
+**Query Parameters:**
+- `status` (optional) - Order status (pending, acknowledged, preparing, completed, cancelled)
+
+**Examples:**
+```http
+GET /api/orders?status=pending
+GET /api/orders?status=acknowledged
+GET /api/orders?status=preparing
+GET /api/orders?status=completed
+```
 
 **Response:**
 ```json
@@ -289,136 +297,6 @@ GET /api/orders/status/:status
       "status": "pending",
       ...
     }
-  ]
-}
-```
-
----
-
-## 📊 Analytics API
-
-### 1. Get Order Statistics
-
-Get order statistics for a date range.
-
-```http
-GET /api/analytics/stats?startDate=2025-11-22T00:00:00Z&endDate=2025-11-22T23:59:59Z
-```
-
-**Query Parameters:**
-- `startDate` (optional) - Start date in ISO format (defaults to today 00:00)
-- `endDate` (optional) - End date in ISO format (defaults to today 23:59)
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "total": 25,
-    "pending": 3,
-    "acknowledged": 5,
-    "preparing": 2,
-    "completed": 12,
-    "cancelled": 3,
-    "totalItems": 67
-  }
-}
-```
-
----
-
-### 2. Get Popular Items
-
-Get the most ordered items.
-
-```http
-GET /api/analytics/popular-items?limit=10
-```
-
-**Query Parameters:**
-- `limit` (optional) - Number of items to return (default: 10)
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "name": "Margherita Pizza",
-      "count": 45
-    },
-    {
-      "name": "Caesar Salad",
-      "count": 32
-    }
-  ]
-}
-```
-
----
-
-### 3. Get Daily Summary
-
-Get a comprehensive summary for today.
-
-```http
-GET /api/analytics/summary
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "date": "2025-11-22",
-    "stats": {
-      "total": 25,
-      "pending": 3,
-      "acknowledged": 5,
-      "preparing": 2,
-      "completed": 12,
-      "cancelled": 3,
-      "totalItems": 67
-    },
-    "avgProcessingTime": 18,
-    "popularItems": [
-      {
-        "name": "Margherita Pizza",
-        "count": 45
-      }
-    ]
-  }
-}
-```
-
----
-
-### 4. Get Hourly Distribution
-
-Get order count distribution by hour.
-
-```http
-GET /api/analytics/hourly
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "hour": "0:00",
-      "count": 0
-    },
-    {
-      "hour": "1:00",
-      "count": 0
-    },
-    {
-      "hour": "12:00",
-      "count": 15
-    },
-    ...
   ]
 }
 ```
@@ -507,6 +385,19 @@ curl -X PUT http://localhost:3000/api/orders/1 \
 **Get all orders:**
 ```bash
 curl http://localhost:3000/api/orders
+```
+
+**Get today's orders only:**
+```bash
+curl http://localhost:3000/api/orders?created=today
+```
+
+**Get orders by status:**
+```bash
+curl http://localhost:3000/api/orders?status=pending
+curl http://localhost:3000/api/orders?status=acknowledged
+curl http://localhost:3000/api/orders?status=preparing
+curl http://localhost:3000/api/orders?status=completed
 ```
 
 **Delete an order:**

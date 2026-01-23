@@ -5,12 +5,37 @@ class SocketManager {
         this.socket = io();
         this.openPopups = []; // Track open popup windows
         this.audioEnabled = false;
+        this.serverAudioEnabled = true; // Default to true, will be fetched from server
         this.notificationAudio = null;
         this.reminderAudio = null;
         this.reminderInterval = null;
-        this.initializeAudio();
         this.initializeListeners();
-        this.startPendingOrderReminder();
+        // Fetch config first, then initialize audio
+        this.fetchAudioConfig().then(() => {
+            this.initializeAudio();
+            this.startPendingOrderReminder();
+        });
+    }
+
+    async fetchAudioConfig() {
+        try {
+            const response = await fetch('/api/config');
+            const result = await response.json();
+            if (result.success) {
+                this.serverAudioEnabled = result.data.enableAudioNotifications;
+                console.log(`🔊 Audio notifications: ${this.serverAudioEnabled ? 'ENABLED' : 'DISABLED'} (server config)`);
+                
+                // Update audio state if already initialized
+                if (!this.serverAudioEnabled) {
+                    this.audioEnabled = false;
+                    console.log('🔇 Audio notifications disabled by server configuration');
+                }
+            }
+        } catch (error) {
+            console.error('Failed to fetch audio config:', error);
+            // Default to enabled if config fetch fails
+            this.serverAudioEnabled = true;
+        }
     }
 
     initializeAudio() {
@@ -25,9 +50,14 @@ class SocketManager {
             this.reminderAudio.volume = 0.5; // Slightly quieter for reminders
             this.reminderAudio.preload = 'auto';
             
-            // Enable audio immediately
-            this.audioEnabled = true;
-            console.log('🔔 Audio notifications and reminders enabled');
+            // Enable audio only if server config allows it
+            if (this.serverAudioEnabled) {
+                this.audioEnabled = true;
+                console.log('🔔 Audio notifications and reminders enabled');
+            } else {
+                this.audioEnabled = false;
+                console.log('🔇 Audio notifications disabled by server');
+            }
             
         } catch (e) {
             console.error('Failed to initialize audio:', e);
@@ -79,6 +109,11 @@ class SocketManager {
     }
 
     playNotificationSound() {
+        if (!this.serverAudioEnabled) {
+            console.log('🔇 Audio disabled by server config');
+            return;
+        }
+        
         if (!this.notificationAudio) {
             console.log('Audio not initialized');
             return;
@@ -168,7 +203,7 @@ class SocketManager {
     }
 
     playReminderSound() {
-        if (!this.reminderAudio || !this.audioEnabled) {
+        if (!this.serverAudioEnabled || !this.reminderAudio || !this.audioEnabled) {
             return;
         }
         

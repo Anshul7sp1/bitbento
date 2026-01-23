@@ -1,11 +1,13 @@
+require('dotenv').config();
+
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const path = require('path');
+const ngrok = require('@ngrok/ngrok');
 const { dbOperations } = require('./database');
-const analytics = require('./analytics');
 const logger = require('./logger');
 const { printOrderReceipt } = require('./printOrderReceipt');
 
@@ -19,56 +21,47 @@ const io = socketIo(server, {
 });
 
 const PORT = process.env.PORT || 3000;
+const REJECT_UNCONFIRMED_ORDERS = process.env.REJECT_UNCONFIRMED_ORDERS === 'true';
+const ENABLE_AUDIO_NOTIFICATIONS = process.env.ENABLE_AUDIO_NOTIFICATIONS !== 'false';
+const ENABLE_NGROK = process.env.ENABLE_NGROK === 'true';
+const NGROK_AUTHTOKEN = process.env.NGROK_AUTHTOKEN;
 
-// Middleware
 app.use(cors());
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/resources', express.static(path.join(__dirname, '..', 'resources')));
 
-// Generate unique order number
 const generateOrderNumber = (orderType = 'delivery', customerPhone = null) => {
-  // Determine prefix based on order type
   const prefix = orderType === 'takeaway' ? 'TKW' : 'DLY';
-  
-  // Get current time in 12-hour format with AM/PM
   const now = new Date();
   let hours = now.getHours();
   const minutes = now.getMinutes();
   const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  hours = hours ? hours : 12; // Convert 0 to 12
+  hours = hours % 12 || 12;
   const timeStr = `${hours.toString().padStart(2, '0')}${minutes.toString().padStart(2, '0')}${ampm}`;
   
-  // Get last 4 digits of phone number or use 0000
   let phoneSuffix = '0000';
   if (customerPhone) {
-    // Extract only digits from phone number
     const digits = customerPhone.replace(/\D/g, '');
-    if (digits.length >= 4) {
-      phoneSuffix = digits.slice(-4);
-    }
+    if (digits.length >= 4) phoneSuffix = digits.slice(-4);
   }
   
   return `${prefix}-${timeStr}-${phoneSuffix}`;
 };
 
-// Convert order data to printer format
 const convertOrderToPrintFormat = (order) => {
   const now = new Date();
   const dateStr = now.toLocaleDateString('en-AU', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   
-  // Calculate totals
   const subtotal = order.items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
-  const gst = subtotal * 0.1; // 10% GST
-  const total = subtotal;
+  const gst = subtotal * 0.1;
   
   return {
-    restaurantName: "BITBENTO",
-    address: "Your Restaurant Address",
-    phone: "PH: Your Phone Number",
-    abn: "ABN: Your ABN",
+    restaurantName: "PRESTO PASTA & PIZZA",
+    address: "4 MOOKARI ST, COBARM",
+    phone: "PH: 03 58 722 019",
+    abn: "ABN: 49685857005",
     orderType: order.orderType === 'delivery' ? 'DELIVERY' : order.orderType === 'takeaway' ? 'PICK UP' : 'SHOP',
     date: dateStr,
     time: timeStr,
@@ -86,30 +79,27 @@ const convertOrderToPrintFormat = (order) => {
       quantity: item.quantity || 1,
       modifiers: item.modifiers || []
     })),
-    subtotal: subtotal,
-    gst: gst,
-    total: total,
-    tendered: total,
+    subtotal,
+    gst,
+    total: subtotal,
+    tendered: subtotal,
     change: 0,
     paymentMethod: order.payment_status === 'cod' ? 'CASH' : 'ONLINE',
-    isPaid: order.payment_status === 'online' || order.payment_status === 'cod',
+    isPaid: ['online', 'cod'].includes(order.payment_status),
     footerMessage: "ENJOY YOUR MEAL!"
   };
 };
 
-// Print order receipt to all printers
 const printOrder = async (order) => {
   try {
-    console.log(`🖨️  Printing order ${order.order_number} to all printers...`);
-    const printData = convertOrderToPrintFormat(order);
-    const result = await printOrderReceipt(printData);
+    console.log(`🖨️ Printing order ${order.order_number} to all printers...`);
+    const result = await printOrderReceipt(convertOrderToPrintFormat(order));
     
     if (result.success) {
       console.log(`✅ Order ${order.order_number} printed to ${result.printedTo.length} printer(s)`);
     } else {
-      console.log(`⚠️  Failed to print order ${order.order_number}:`, result.errors);
+      console.log(`⚠️ Failed to print order ${order.order_number}:`, result.errors);
     }
-    
     return result;
   } catch (error) {
     console.error(`❌ Error printing order ${order.order_number}:`, error);
@@ -117,26 +107,36 @@ const printOrder = async (order) => {
   }
 };
 
-// Socket.IO connection handling
 io.on('connection', (socket) => {
   logger.info('Terminal connected', { socketId: socket.id });
-  
   socket.on('disconnect', () => {
     logger.info('Terminal disconnected', { socketId: socket.id });
   });
 });
 
-// API Routes
-
-// Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Server is running' });
 });
 
-// Get all orders
+app.get('/api/config', (req, res) => {
+  res.json({ 
+    success: true, 
+    data: {
+      enableAudioNotifications: ENABLE_AUDIO_NOTIFICATIONS,
+      rejectUnconfirmedOrders: REJECT_UNCONFIRMED_ORDERS,
+      port: PORT
+    }
+  });
+});
+
 app.get('/api/orders', (req, res) => {
   try {
-    const orders = dbOperations.getAllOrders();
+    const { created, status } = req.query;
+    
+    const orders = status ? dbOperations.getOrdersByStatus(status)
+      : created === 'today' ? dbOperations.getTodaysOrders()
+      : dbOperations.getAllOrders();
+    
     res.json({ success: true, data: orders });
   } catch (error) {
     console.error('Error fetching orders:', error);
@@ -144,25 +144,10 @@ app.get('/api/orders', (req, res) => {
   }
 });
 
-// Get today's orders only
-app.get('/api/orders/today', (req, res) => {
-  try {
-    const orders = dbOperations.getTodaysOrders();
-    res.json({ success: true, data: orders });
-  } catch (error) {
-    console.error('Error fetching today\'s orders:', error);
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Get single order
 app.get('/api/orders/:id', (req, res) => {
   try {
     const order = dbOperations.getOrderById(req.params.id);
-    
-    if (!order) {
-      return res.status(404).json({ success: false, error: 'Order not found' });
-    }
+    if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
     
     res.json({ success: true, data: order });
   } catch (error) {
@@ -171,12 +156,20 @@ app.get('/api/orders/:id', (req, res) => {
   }
 });
 
-// Create new order (VAPI webhook endpoint)
 app.post('/api/orders', (req, res) => {
   try {
-    const { customer_phone, items, special_instructions, orderType, address, payment_status, is_partial, confidence_score } = req.body;
+    const {
+      customer_name,
+      phone,
+      address,
+      order_type,
+      items,
+      payment_method,
+      total_amount,
+      special_instructions,
+      is_partial
+    } = req.body;
     
-    // Validate required fields
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ 
         success: false, 
@@ -184,42 +177,64 @@ app.post('/api/orders', (req, res) => {
       });
     }
     
-    // Determine initial status based on confidence score and payment method
-    let initialStatus = 'pending';
-    if (confidence_score && confidence_score > 0.95 && payment_status === 'cod') {
-      initialStatus = 'confirmed';
-      console.log('✨ High confidence COD order - auto-confirming (confidence: ' + confidence_score + ')');
+    const paymentMethodMap = { cash: 'cod', card: 'online' };
+    const payment_status = paymentMethodMap[payment_method] || payment_method || 'cod';
+    const orderType = order_type || 'delivery';
+    
+    const { street = null, suburb = null, postcode = null, unit = null, delivery_notes = null } = address || {};
+    
+    const isPartial = is_partial !== undefined && is_partial !== null
+      ? (typeof is_partial === 'string' ? ['true', '1'].includes(is_partial.toLowerCase())
+        : typeof is_partial === 'number' ? is_partial === 1
+        : Boolean(is_partial))
+      : false;
+    
+    const initialStatus = payment_status === 'cod' && !isPartial ? 'confirmed' : 'pending';
+    
+    if (REJECT_UNCONFIRMED_ORDERS && initialStatus !== 'confirmed') {
+      console.log(`🚫 Rejecting unconfirmed order (payment_status: ${payment_status}, is_partial: ${isPartial})`);
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Only confirmed orders are accepted. This order requires manual confirmation.',
+        reason: 'unconfirmed_order'
+      });
     }
     
-    // Create order data
     const orderData = {
-      order_number: generateOrderNumber(orderType, customer_phone),
-      customer_phone,
+      order_number: generateOrderNumber(orderType, phone),
+      customer_name,
+      customer_phone: phone,
       orderType,
-      address,
+      street,
+      suburb,
+      postcode,
+      unit,
+      delivery_notes,
       payment_status,
-      is_partial,
+      is_partial: isPartial,
+      total_amount: total_amount || 0,
       items,
       special_instructions,
       status: initialStatus,
-      confidence_score
     };
     
-    console.log('📥 Received order data:', { payment_status, is_partial, orderType, confidence_score, status: initialStatus });
+    console.log('📥 Received order data:', { 
+      customer_name, 
+      phone, 
+      payment_status, 
+      is_partial: isPartial, 
+      orderType, 
+      total_amount,
+      status: initialStatus 
+    });
     
-    // Save to database
     const newOrder = dbOperations.createOrder(orderData);
-    
-    // Broadcast to all connected terminals
     io.emit('order:created', newOrder);
     
     console.log('📦 New order created:', newOrder.order_number);
     
-    // Print receipt if order is confirmed
     if (newOrder.status === 'confirmed') {
-      printOrder(newOrder).catch(err => {
-        console.error('Print error (non-blocking):', err);
-      });
+      printOrder(newOrder).catch(err => console.error('Print error (non-blocking):', err));
     }
     
     res.status(201).json({ 
@@ -233,19 +248,14 @@ app.post('/api/orders', (req, res) => {
   }
 });
 
-// Update order status
 app.put('/api/orders/:id', (req, res) => {
   try {
     const { status } = req.body;
     
     if (!status) {
-      return res.status(400).json({ 
-        success: false, 
-        error: 'Status is required' 
-      });
+      return res.status(400).json({ success: false, error: 'Status is required' });
     }
     
-    // Validate status
     const validStatuses = ['pending', 'confirmed', 'fulfilled', 'posted_on_pos', 'cancelled'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ 
@@ -255,21 +265,13 @@ app.put('/api/orders/:id', (req, res) => {
     }
     
     const updatedOrder = dbOperations.updateOrderStatus(req.params.id, status);
+    if (!updatedOrder) return res.status(404).json({ success: false, error: 'Order not found' });
     
-    if (!updatedOrder) {
-      return res.status(404).json({ success: false, error: 'Order not found' });
-    }
-    
-    // Broadcast update to all terminals
     io.emit('order:updated', updatedOrder);
-    
     console.log('✏️ Order updated:', updatedOrder.order_number, '→', status);
     
-    // Print receipt if order status changed to confirmed
     if (status === 'confirmed') {
-      printOrder(updatedOrder).catch(err => {
-        console.error('Print error (non-blocking):', err);
-      });
+      printOrder(updatedOrder).catch(err => console.error('Print error (non-blocking):', err));
     }
     
     res.json({ 
@@ -283,25 +285,17 @@ app.put('/api/orders/:id', (req, res) => {
   }
 });
 
-// Update payment status
 app.put('/api/orders/:id/payment', (req, res) => {
   try {
     const { payment_status } = req.body;
     
     if (!payment_status) {
-      return res.status(400).json({ 
-        success: false, 
-        error: 'Payment status is required' 
-      });
+      return res.status(400).json({ success: false, error: 'Payment status is required' });
     }
     
     const updatedOrder = dbOperations.updatePaymentStatus(req.params.id, payment_status);
+    if (!updatedOrder) return res.status(404).json({ success: false, error: 'Order not found' });
     
-    if (!updatedOrder) {
-      return res.status(404).json({ success: false, error: 'Order not found' });
-    }
-    
-    // Broadcast update to all terminals
     io.emit('order:updated', updatedOrder);
     
     console.log('💳 Payment status updated:', updatedOrder.order_number, '→', payment_status);
@@ -317,102 +311,78 @@ app.put('/api/orders/:id/payment', (req, res) => {
   }
 });
 
-// Delete order
 app.delete('/api/orders/:id', (req, res) => {
   try {
     const deleted = dbOperations.deleteOrder(req.params.id);
+    if (!deleted) return res.status(404).json({ success: false, error: 'Order not found' });
     
-    if (!deleted) {
-      return res.status(404).json({ success: false, error: 'Order not found' });
-    }
-    
-    // Broadcast deletion to all terminals
     io.emit('order:deleted', { id: req.params.id });
     
     console.log('🗑️ Order deleted:', req.params.id);
     
-    res.json({ 
-      success: true, 
-      message: 'Order deleted successfully' 
-    });
+    res.json({ success: true, message: 'Order deleted successfully' });
   } catch (error) {
     console.error('Error deleting order:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// Get orders by status
-app.get('/api/orders/status/:status', (req, res) => {
-  try {
-    const orders = dbOperations.getOrdersByStatus(req.params.status);
-    res.json({ success: true, data: orders });
-  } catch (error) {
-    logger.error('Error fetching orders by status', { error: error.message });
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Analytics endpoints
-app.get('/api/analytics/stats', (req, res) => {
-  try {
-    const { startDate, endDate } = req.query;
-    const stats = analytics.getOrderStats(startDate, endDate);
-    res.json({ success: true, data: stats });
-  } catch (error) {
-    logger.error('Error fetching analytics stats', { error: error.message });
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-app.get('/api/analytics/popular-items', (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit) || 10;
-    const items = analytics.getPopularItems(limit);
-    res.json({ success: true, data: items });
-  } catch (error) {
-    logger.error('Error fetching popular items', { error: error.message });
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-app.get('/api/analytics/summary', (req, res) => {
-  try {
-    const summary = analytics.getDailySummary();
-    res.json({ success: true, data: summary });
-  } catch (error) {
-    logger.error('Error fetching daily summary', { error: error.message });
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-app.get('/api/analytics/hourly', (req, res) => {
-  try {
-    const distribution = analytics.getHourlyDistribution();
-    res.json({ success: true, data: distribution });
-  } catch (error) {
-    logger.error('Error fetching hourly distribution', { error: error.message });
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Serve dashboard
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-// Serve admin dashboard
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
-});
+const startServer = async () => {
+  server.listen(PORT, async () => {
+    console.log('🚀 BitBento Restaurant Order System');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log(`📡 Server running on: http://localhost:${PORT}`);
+    console.log(`🌐 Dashboard: http://localhost:${PORT}`);
+    
+    if (ENABLE_NGROK) {
+      try {
+        console.log('🔄 Starting ngrok tunnel...');
+        
+        const ngrokOptions = { addr: PORT };
+        
+        if (NGROK_AUTHTOKEN) {
+          ngrokOptions.authtoken = NGROK_AUTHTOKEN;
+        } else {
+          console.log('⚠️  Running without authtoken (limited to 2 hours)');
+          console.log('   💡 Get free token: https://dashboard.ngrok.com/get-started/your-authtoken');
+        }
+        
+        const listener = await ngrok.forward(ngrokOptions);
+        const ngrokUrl = listener.url();
+        console.log('✅ Ngrok tunnel established!');
+        console.log(`🌍 Public URL: ${ngrokUrl}`);
+        console.log(`📞 VAPI Webhook: ${ngrokUrl}/api/orders`);
+        console.log('   Use this URL in your VAPI dashboard');
+        
+        if (!NGROK_AUTHTOKEN) {
+          console.log('   ⏰ Note: Tunnel will expire in 2 hours (no authtoken)');
+        }
+      } catch (error) {
+        console.error('❌ Failed to start ngrok:', error.message);
+        console.log('   Server will continue running on local network only');
+      }
+    } else {
+      console.log(`📞 VAPI Webhook (Local): http://localhost:${PORT}/api/orders`);
+      console.log('   💡 Tip: Set ENABLE_NGROK=true in .env for public access');
+    }
+    
+    if (REJECT_UNCONFIRMED_ORDERS) {
+      console.log('⚠️  REJECT_UNCONFIRMED_ORDERS: ENABLED - Only confirmed orders accepted');
+    }
+    if (!ENABLE_AUDIO_NOTIFICATIONS) {
+      console.log('🔇 AUDIO_NOTIFICATIONS: DISABLED - All terminals will be silent');
+    }
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  });
+};
 
-// Start server
-server.listen(PORT, () => {
-  console.log('🚀 BitBento Restaurant Order System');
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log(`📡 Server running on: http://localhost:${PORT}`);
-  console.log(`🌐 Dashboard: http://localhost:${PORT}`);
-  console.log(`📞 VAPI Webhook: http://localhost:${PORT}/api/orders`);
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+startServer().catch(error => {
+  console.error('Failed to start server:', error);
+  process.exit(1);
 });
 
 module.exports = { app, server, io };

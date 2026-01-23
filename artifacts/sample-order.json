@@ -1,0 +1,62 @@
+{
+  "customer_name": "John Smith",
+  "phone": "0412 345 678",
+  "address": {
+    "street": "123 Main Street",
+    "suburb": "Cobram",
+    "postcode": "3644",
+    "unit": "Apt 5",
+    "delivery_notes": "Please ring doorbell twice"
+  },
+  "order_type": "delivery",
+  "items": [
+    {
+      "category": "pizza",
+      "name": "Pepperoni Pizza",
+      "size": "large",
+      "quantity": 2,
+      "price": 18.50,
+      "toppings": ["extra cheese", "olives"],
+      "notes": "Well done"
+    },
+    {
+      "category": "pizza",
+      "name": "Margherita Pizza",
+      "size": "small",
+      "quantity": 1,
+      "price": 12.00,
+      "toppings": ["basil"],
+      "notes": ""
+    },
+    {
+      "category": "pasta",
+      "name": "Spaghetti Bolognese",
+      "size": "regular",
+      "quantity": 1,
+      "price": 15.00,
+      "toppings": [],
+      "notes": "Extra parmesan on the side"
+    },
+    {
+      "category": "side",
+      "name": "Garlic Bread",
+      "size": "regular",
+      "quantity": 2,
+      "price": 6.50,
+      "toppings": [],
+      "notes": ""
+    },
+    {
+      "category": "drink",
+      "name": "Coca Cola",
+      "size": "large",
+      "quantity": 2,
+      "price": 4.00,
+      "toppings": [],
+      "notes": ""
+    }
+  ],
+  "payment_method": "cash",
+  "total_amount": 84.50,
+  "special_instructions": "Please deliver before 7 PM. Call when you arrive."
+}

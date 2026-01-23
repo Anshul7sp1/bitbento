@@ -7,13 +7,11 @@ bitbento/
 ├── server/                    # Backend server code
 │   ├── index.js              # Main Express server with Socket.IO
 │   ├── database.js           # SQLite database operations
-│   ├── analytics.js          # Order analytics and reporting
 │   ├── logger.js             # Logging utility
 │   └── printOrderReceipt.js  # Thermal printer integration
 │
 ├── public/                    # Frontend dashboard
 │   ├── index.html            # Main dashboard
-│   ├── admin.html            # Admin analytics dashboard
 │   ├── styles.css            # Dashboard styles
 │   │
 │   └── js/                   # Modular JavaScript
@@ -102,7 +100,7 @@ node test-unified.js
 
 Features:
 - Automatic database cleanup
-- Tests all scenarios (standard, attention, confidence)
+- Tests all scenarios (standard, attention)
 - No duplicate order ID issues
 
 ## Archive

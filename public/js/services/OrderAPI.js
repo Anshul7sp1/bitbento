@@ -1,7 +1,7 @@
 // Order API Service
 class OrderAPI {
     static async fetchOrders(todayOnly = false) {
-        const endpoint = todayOnly ? '/api/orders/today' : '/api/orders';
+        const endpoint = todayOnly ? '/api/orders?created=today' : '/api/orders';
         const response = await fetch(endpoint);
         const result = await response.json();
         if (!result.success) throw new Error(result.error);

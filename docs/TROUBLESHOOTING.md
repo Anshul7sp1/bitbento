@@ -97,8 +97,7 @@ Common issues and their solutions.
 **Solutions:**
 
 1. **Clear old orders:**
-   - Use admin dashboard to view order count
-   - Delete completed orders regularly
+   - Delete completed orders regularly from the dashboard
    - Consider archiving old data
 
 2. **Optimize database:**

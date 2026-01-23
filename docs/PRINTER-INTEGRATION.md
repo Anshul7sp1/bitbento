@@ -10,7 +10,7 @@ Automatic thermal receipt printing has been integrated into the BitBento order m
 Receipts are printed automatically in two scenarios:
 
 1. **New Order with Auto-Confirmation**
-   - When a new order arrives with high confidence (>0.95) and COD payment
+   - When a new order arrives with COD payment
    - The order is automatically confirmed and printed immediately
 
 2. **Manual Confirmation**
@@ -154,7 +154,6 @@ Printing to 192.168.1.100:9100...
 
 Possible improvements:
 - Cache discovered printers to speed up subsequent prints
-- Add printer configuration UI in admin panel
 - Support for custom receipt templates
 - Print order updates (fulfilled, cancelled)
 - Reprint functionality from dashboard

@@ -375,21 +375,43 @@ body {
 
 .item {
     display: flex;
-    justify-content: space-between;
-    padding: 8px 12px;
+    flex-direction: column;
+    padding: 12px;
     background: #f7fafc;
     border-radius: 8px;
     margin-bottom: 8px;
+    gap: 6px;
+}
+
+.item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
 .item-name {
-    font-weight: 500;
+    font-weight: 600;
     color: #2d3748;
+    font-size: 15px;
 }
 
 .item-quantity {
     color: #667eea;
     font-weight: 600;
+    font-size: 14px;
+}
+
+.item-detail {
+    font-size: 13px;
+    color: #4a5568;
+    padding-left: 4px;
+    line-height: 1.6;
+}
+
+.total-amount {
+    font-weight: 600;
+    color: #38a169;
+    font-size: 15px;
 }
 
 .special-instructions {

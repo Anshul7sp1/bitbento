@@ -1,0 +1,99 @@
+{
+  "type": "object",
+  "properties": {
+    "customer_name": {
+      "type": "string",
+      "description": "Customer's full name"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Australian mobile number (04XX XXX XXX format)"
+    },
+    "address": {
+      "type": "object",
+      "properties": {
+        "street": {
+          "type": "string",
+          "description": "Street address including number"
+        },
+        "suburb": {
+          "type": "string",
+          "description": "Suburb name (Cobram, Barooga, etc)"
+        },
+        "postcode": {
+          "type": "string",
+          "description": "4-digit postcode"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit/apartment number if provided"
+        },
+        "delivery_notes": {
+          "type": "string",
+          "description": "Special delivery instructions"
+        }
+      },
+      "required": ["street", "suburb", "postcode"]
+    },
+    "order_type": {
+      "type": "string",
+      "enum": ["delivery", "pickup"],
+      "description": "Delivery or pickup"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["pizza", "pasta", "side", "drink"],
+            "description": "Item category"
+          },
+          "name": {
+            "type": "string",
+            "description": "Item name (e.g., 'Pepperoni Pizza', 'Spaghetti Bolognese')"
+          },
+          "size": {
+            "type": "string",
+            "enum": ["small", "large", "regular", "n/a"],
+            "description": "Size"
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Quantity"
+          },
+          "price": {
+            "type": "number",
+            "description": "Price per item in AUD"
+          },
+          "toppings": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Toppings"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Special instructions"
+          }
+        },
+        "required": ["category", "name", "size", "quantity", "price"]
+      }
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": ["cash", "card"],
+      "description": "Payment method"
+    },
+    "total_amount": {
+      "type": "number",
+      "description": "Total in AUD",
+      "minimum": 0
+    },
+    "special_instructions": {
+      "type": "string",
+      "description": "Any special instructions"
+    }
+  },
+  "required": ["customer_name", "phone", "order_type", "items", "payment_method", "total_amount"]
+}

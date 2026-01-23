@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Unified test script for BitBento Order System
-// Cleans database and runs comprehensive tests
+// Creates test orders without cleaning database
 // Run with: node test-unified.js
+// To clean database: npm run reset-db
 
 const http = require('http');
 const path = require('path');
@@ -48,108 +49,199 @@ async function cleanupDatabase() {
 const testOrders = {
   standard: [
     {
-      customer_phone: '+91-98765-43210',
+      customer_name: 'John Smith',
+      phone: '+91-98765-43210',
+      address: {
+        street: '123 Main St',
+        suburb: 'Bangalore',
+        postcode: '560001',
+        unit: 'Apt 5',
+        delivery_notes: 'Ring doorbell'
+      },
+      order_type: 'delivery',
       items: [
-        { name: 'Margherita Pizza', quantity: 2 },
-        { name: 'Caesar Salad', quantity: 1 },
-        { name: 'Garlic Bread', quantity: 1 }
+        { category: 'pizza', name: 'Margherita Pizza', size: 'large', quantity: 2, price: 12.99 },
+        { category: 'side', name: 'Caesar Salad', size: 'regular', quantity: 1, price: 7.99 },
+        { category: 'side', name: 'Garlic Bread', size: 'regular', quantity: 1, price: 5.99 }
       ],
+      payment_method: 'cash',
+      total_amount: 39.96,
       special_instructions: 'Extra cheese on pizza',
-      orderType: 'delivery',
-      address: '123 Main St, Bangalore',
-      payment_status: 'cod',
       is_partial: false,
-      confidence_score: 0.92
     },
     {
-      customer_phone: '+91-98765-11111',
+      customer_name: 'Sarah Johnson',
+      phone: '+91-98765-11111',
+      address: {
+        street: '456 Park Ave',
+        suburb: 'Mumbai',
+        postcode: '400001'
+      },
+      order_type: 'pickup',
       items: [
-        { name: 'Chicken Burger', quantity: 1 },
-        { name: 'French Fries', quantity: 2 }
+        { category: 'pizza', name: 'Chicken Burger', size: 'regular', quantity: 1, price: 8.99 },
+        { category: 'side', name: 'French Fries', size: 'large', quantity: 2, price: 3.99 }
       ],
+      payment_method: 'cash',
+      total_amount: 16.97,
       special_instructions: null,
-      orderType: 'takeaway',
-      payment_status: 'cod',
       is_partial: false,
-      confidence_score: 0.98
     },
     {
-      customer_phone: '+91-98765-22222',
+      customer_name: 'Mike Brown',
+      phone: '+91-98765-22222',
+      address: {
+        street: '789 Oak Avenue',
+        suburb: 'Delhi',
+        postcode: '110001'
+      },
+      order_type: 'delivery',
       items: [
-        { name: 'Spaghetti Carbonara', quantity: 1 },
-        { name: 'Tiramisu', quantity: 2 }
+        { category: 'pasta', name: 'Spaghetti Carbonara', size: 'regular', quantity: 1, price: 14.99 },
+        { category: 'side', name: 'Tiramisu', size: 'regular', quantity: 2, price: 6.99 }
       ],
+      payment_method: 'cash',
+      total_amount: 28.97,
       special_instructions: null,
-      orderType: 'delivery',
-      address: '456 Oak Avenue, Mumbai',
-      payment_status: 'cod',
       is_partial: false,
-      confidence_score: 0.88
+    },
+    {
+      customer_name: 'Emily Davis',
+      phone: '+91-98765-33333',
+      address: {
+        street: '321 Elm Street',
+        suburb: 'Chennai',
+        postcode: '600001',
+        delivery_notes: 'Leave at door'
+      },
+      order_type: 'delivery',
+      items: [
+        { 
+          category: 'pizza', 
+          name: 'Pepperoni Pizza', 
+          size: 'large', 
+          quantity: 1, 
+          price: 15.99,
+          toppings: ['extra cheese', 'pepperoni', 'mushrooms'],
+          notes: 'Extra crispy crust'
+        },
+        { 
+          category: 'pizza', 
+          name: 'Vegetarian Pizza', 
+          size: 'small', 
+          quantity: 1, 
+          price: 9.99,
+          toppings: ['bell peppers', 'onions', 'olives', 'tomatoes'],
+          notes: 'Light cheese'
+        },
+        { category: 'drink', name: 'Coca Cola', size: 'large', quantity: 2, price: 2.99 }
+      ],
+      payment_method: 'cash',
+      total_amount: 34.95,
+      special_instructions: 'Please call on arrival',
+      is_partial: false,
+    },
+    {
+      customer_name: 'David Wilson',
+      phone: '+91-98765-44444',
+      address: {
+        street: '555 Pine Road',
+        suburb: 'Pune',
+        postcode: '411001',
+        unit: 'Building B, Floor 3'
+      },
+      order_type: 'pickup',
+      items: [
+        { 
+          category: 'pasta', 
+          name: 'Fettuccine Alfredo', 
+          size: 'large', 
+          quantity: 2, 
+          price: 16.99,
+          toppings: ['grilled chicken', 'extra parmesan'],
+          notes: 'Extra sauce on the side'
+        },
+        { category: 'side', name: 'Garlic Knots', size: 'regular', quantity: 3, price: 4.99 },
+        { category: 'side', name: 'Mozzarella Sticks', size: 'regular', quantity: 1, price: 6.99 },
+        { category: 'drink', name: 'Sprite', size: 'regular', quantity: 2, price: 1.99 }
+      ],
+      payment_method: 'cash',
+      total_amount: 55.92,
+      special_instructions: 'Pickup at 7:30 PM',
+      is_partial: false,
+    },
+    {
+      customer_name: 'Lisa Anderson',
+      phone: '+91-98765-55555',
+      address: {
+        street: '888 Maple Drive',
+        suburb: 'Hyderabad',
+        postcode: '500001'
+      },
+      order_type: 'delivery',
+      items: [
+        { 
+          category: 'pizza', 
+          name: 'BBQ Chicken Pizza', 
+          size: 'large', 
+          quantity: 1, 
+          price: 17.99,
+          toppings: ['bbq sauce', 'chicken', 'red onions', 'cilantro'],
+          notes: 'Well done'
+        },
+        { 
+          category: 'pizza', 
+          name: 'Hawaiian Pizza', 
+          size: 'small', 
+          quantity: 1, 
+          price: 10.99,
+          toppings: ['ham', 'pineapple', 'extra cheese']
+        },
+        { category: 'side', name: 'Buffalo Wings', size: 'large', quantity: 1, price: 12.99, notes: 'Extra spicy' },
+        { category: 'side', name: 'Onion Rings', size: 'regular', quantity: 1, price: 5.99 },
+        { category: 'drink', name: 'Lemonade', size: 'large', quantity: 3, price: 2.49 }
+      ],
+      payment_method: 'cash',
+      total_amount: 63.42,
+      special_instructions: 'Extra napkins and plates please',
+      is_partial: false,
     }
   ],
   
   attention: [
     {
-      customer_phone: '+91-98765-99999',
-      orderType: 'delivery',
-      address: '999 Test Street, Delhi',
-      payment_status: 'pending_online',
-      is_partial: false,
+      customer_name: 'Test User 1',
+      phone: '+91-98765-99999',
+      address: {
+        street: '999 Test Street',
+        suburb: 'Delhi',
+        postcode: '110099'
+      },
+      order_type: 'delivery',
       items: [
-        { name: 'Test Pizza', quantity: 1 }
+        { category: 'pizza', name: 'Test Pizza', size: 'large', quantity: 1, price: 15.99 }
       ],
+      payment_method: 'card',
+      total_amount: 15.99,
       special_instructions: 'TEST - Pending Online Payment',
-      confidence_score: 0.94
+      is_partial: false,
     },
     {
-      customer_phone: '+91-98765-88888',
-      orderType: 'takeaway',
-      payment_status: 'cod',
-      is_partial: true,
+      customer_name: 'Test User 2',
+      phone: '+91-98765-88888',
+      address: {
+        street: '888 Test Ave',
+        suburb: 'Mumbai',
+        postcode: '400088'
+      },
+      order_type: 'pickup',
       items: [
-        { name: 'Test Burger', quantity: 1 }
+        { category: 'pizza', name: 'Test Burger', size: 'regular', quantity: 1, price: 9.99 }
       ],
+      payment_method: 'cash',
+      total_amount: 9.99,
       special_instructions: 'TEST - Partial Order (Agent transferred to human)',
-      confidence_score: 0.68
-    }
-  ],
-  
-  confidence: [
-    {
-      customer_phone: '+91-98765-77777',
-      orderType: 'delivery',
-      address: '123 Test Street, Chennai',
-      payment_status: 'cod',
-      is_partial: false,
-      confidence_score: 0.98,
-      items: [
-        { name: 'Burger', quantity: 2 },
-        { name: 'Fries', quantity: 1 }
-      ],
-      special_instructions: 'TEST: High confidence COD (0.98) - Should be CONFIRMED'
-    },
-    {
-      customer_phone: '+91-98765-66666',
-      orderType: 'delivery',
-      address: '456 Test Road, Pune',
-      payment_status: 'cod',
-      is_partial: false,
-      confidence_score: 0.85,
-      items: [
-        { name: 'Pizza', quantity: 1 }
-      ],
-      special_instructions: 'TEST: Low confidence COD (0.85) - Should be PENDING'
-    },
-    {
-      customer_phone: '+91-98765-55555',
-      orderType: 'takeaway',
-      payment_status: 'pending_online',
-      is_partial: false,
-      confidence_score: 0.98,
-      items: [
-        { name: 'Pasta', quantity: 1 }
-      ],
-      special_instructions: 'TEST: High confidence Online Payment - Should be PENDING'
+      is_partial: true,
     }
   ]
 };
@@ -219,7 +311,7 @@ async function createOrder(orderData, index, total, category) {
       console.log(`   Items: ${result.data.items.map(item => `${item.name} x${item.quantity}`).join(', ')}`);
       console.log(`   Phone: ${result.data.customer_phone}`);
       console.log(`   Type: ${result.data.orderType} | Payment: ${result.data.payment_status}`);
-      console.log(`   Status: ${result.data.status} | Confidence: ${result.data.confidence_score || 'N/A'}`);
+      console.log(`   Status: ${result.data.status}`);
       if (result.data.special_instructions) {
         console.log(`   Note: ${result.data.special_instructions}`);
       }
@@ -264,17 +356,17 @@ async function runAllTests() {
   const results = {
     standard: { total: 0, success: 0 },
     attention: { total: 0, success: 0 },
-    confidence: { total: 0, success: 0 }
   };
   
   try {
-    // Step 1: Cleanup
-    await cleanupDatabase();
+    // Step 1: Cleanup (DISABLED - orders will accumulate)
+    // await cleanupDatabase();
+    console.log('⚠️  Database cleanup DISABLED - orders will accumulate');
+    console.log('   Use "npm run reset-db" to manually clean database\n');
     
     // Step 2: Run test suites
     results.standard = await runTestSuite('Standard', testOrders.standard);
     results.attention = await runTestSuite('Attention', testOrders.attention);
-    results.confidence = await runTestSuite('Confidence', testOrders.confidence);
     
     // Step 3: Summary
     console.log('\n' + '='.repeat(50));
@@ -287,7 +379,6 @@ async function runAllTests() {
     
     console.log(`Standard Orders:   ${results.standard.success}/${results.standard.total} ✅`);
     console.log(`Attention Orders:  ${results.attention.success}/${results.attention.total} ✅`);
-    console.log(`Confidence Orders: ${results.confidence.success}/${results.confidence.total} ✅`);
     console.log('');
     console.log(`Total: ${totalSuccess}/${totalOrders} orders created successfully`);
     console.log('');
@@ -298,7 +389,6 @@ async function runAllTests() {
     console.log('');
     console.log('Expected results:');
     console.log('  • Kanban board shows today\'s orders');
-    console.log('  • High confidence COD orders auto-confirmed');
     console.log('  • Attention orders show red pulsing cards');
     console.log('  • Popup windows for attention orders (if not blocked)');
     console.log('  • Order IDs in format: DLY-0205PM-3210 or TKW-1130AM-8900');

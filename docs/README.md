@@ -12,7 +12,6 @@ A real-time voice AI-powered restaurant order management system that integrates 
 - 🔔 **Audio Notifications** - Alerts when new orders arrive
 - 💾 **SQLite Database** - Lightweight, file-based storage (no DB server needed)
 - 🌐 **Zero Cloud Costs** - Runs entirely on local network
-- 📈 **Analytics Dashboard** - Track order statistics, popular items, and performance
 - 📝 **Comprehensive Logging** - Automatic logging for debugging and monitoring
 
 ## 🏗️ Architecture
@@ -95,19 +94,26 @@ In your VAPI dashboard, set the webhook URL to:
 http://[YOUR_SERVER_IP]:3000/api/orders
 ```
 
-### 2. For Testing (Using ngrok)
+### 2. For Testing (Using Built-in Ngrok)
 
-If you want to test with VAPI before deploying:
+BitBento has **ngrok integration built-in**! Just enable it in your `.env` file:
 
 ```bash
-# Install ngrok: https://ngrok.com/download
-ngrok http 3000
+# 1. Get your free ngrok authtoken from: https://dashboard.ngrok.com/get-started/your-authtoken
+# 2. Add to .env:
+ENABLE_NGROK=true
+NGROK_AUTHTOKEN=your_token_here
+
+# 3. Start server
+npm start
 ```
 
-Use the ngrok URL in VAPI:
-```
-https://[your-ngrok-id].ngrok.io/api/orders
-```
+The server will automatically:
+- Start an ngrok tunnel
+- Display the public URL in the console
+- Show you the exact webhook URL for VAPI
+
+**See [docs/NGROK-SETUP.md](docs/NGROK-SETUP.md) for detailed setup instructions.**
 
 ### 3. VAPI Webhook Payload Format
 
@@ -290,10 +296,9 @@ For issues or questions:
 - **[API.md](API.md)** - Full API reference and examples
 - **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - Common issues and solutions
 
-## 🎯 Dashboards
+## 🎯 Dashboard
 
 - **Order Dashboard:** `http://localhost:3000`
-- **Admin Analytics:** `http://localhost:3000/admin`
 
 ## 📄 License
 

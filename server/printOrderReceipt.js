@@ -244,16 +244,40 @@ function createReceipt(printer, orderData) {
   printer.println("Customer Details");
   printer.alignLeft();
   
-  if (orderData.customerPhone) {
-    printer.println(`${orderData.customerName} ${orderData.customerPhone}`);
+  // Customer name and phone
+  const customerName = orderData.customerName || orderData.customer_name || 'Customer';
+  const customerPhone = orderData.customerPhone || orderData.customer_phone || '';
+  
+  if (customerPhone) {
+    printer.println(`${customerName} ${customerPhone}`);
   } else {
-    printer.println(orderData.customerName);
+    printer.println(customerName);
   }
   
-  if (orderData.customerAddress && orderData.orderType === "DELIVERY") {
-    printer.println(orderData.customerAddress);
-    if (orderData.customerSuburb) {
-      printer.println(orderData.customerSuburb);
+  // Address (support both legacy and new structured format)
+  if (orderData.orderType === "DELIVERY") {
+    // New structured address format
+    if (orderData.street || orderData.suburb) {
+      if (orderData.unit) {
+        printer.println(orderData.unit);
+      }
+      if (orderData.street) {
+        printer.println(orderData.street);
+      }
+      if (orderData.suburb || orderData.postcode) {
+        const suburbLine = [orderData.suburb, orderData.postcode].filter(Boolean).join(' ');
+        printer.println(suburbLine);
+      }
+      if (orderData.delivery_notes) {
+        printer.println(`Note: ${orderData.delivery_notes}`);
+      }
+    }
+    // Legacy address format (backward compatibility)
+    else if (orderData.customerAddress) {
+      printer.println(orderData.customerAddress);
+      if (orderData.customerSuburb) {
+        printer.println(orderData.customerSuburb);
+      }
     }
   }
   
@@ -267,16 +291,47 @@ function createReceipt(printer, orderData) {
   
   // Items
   orderData.items.forEach(item => {
-    // Main item
-    printer.println(formatItemLine(item.name, item.price.toFixed(2)));
+    // Format size abbreviation
+    let sizeAbbrev = '';
+    if (item.size && item.size !== 'n/a') {
+      const sizeMap = {
+        'small': 'S',
+        'regular': 'R',
+        'large': 'L'
+      };
+      sizeAbbrev = ` (${sizeMap[item.size.toLowerCase()] || item.size.toUpperCase()})`;
+    }
     
-    // Modifiers (RED)
+    // Main item with quantity and size
+    const itemName = item.quantity > 1 
+      ? `${item.quantity}x ${item.name}${sizeAbbrev}` 
+      : `${item.name}${sizeAbbrev}`;
+    const itemPrice = item.price ? (item.price * (item.quantity || 1)).toFixed(2) : '';
+    printer.println(formatItemLine(itemName, itemPrice));
+    
+    // Toppings (RED)
+    if (item.toppings && item.toppings.length > 0) {
+      // Enable red color
+      printer.append(Buffer.from([0x1B, 0x72, 0x01]));
+      
+      printer.println(`  Toppings: ${item.toppings.join(', ')}`);
+      
+      // Disable red color
+      printer.append(Buffer.from([0x1B, 0x72, 0x00]));
+    }
+    
+    // Notes (if present)
+    if (item.notes) {
+      printer.println(`  Note: ${item.notes}`);
+    }
+    
+    // Legacy modifiers support (for backward compatibility)
     if (item.modifiers && item.modifiers.length > 0) {
       // Enable red color
       printer.append(Buffer.from([0x1B, 0x72, 0x01]));
       
       item.modifiers.forEach(modifier => {
-        const modifierText = `->${modifier.text}`;
+        const modifierText = `  ->${modifier.text}`;
         if (modifier.price && modifier.price > 0) {
           printer.println(formatItemLine(modifierText, modifier.price.toFixed(2)));
         } else {

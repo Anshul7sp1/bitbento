@@ -10,14 +10,12 @@ The BitBento project has been cleaned up and reorganized for better maintainabil
 
 **Old Test Scripts** → `archive/old-tests/`
 - `test-attention.js` - Replaced by test-unified.js
-- `test-confidence.js` - Replaced by test-unified.js  
 - `test-order.js` - Replaced by test-unified.js
 - `test-order-number.js` - Standalone test, no longer needed
 
 **Old Documentation** → `archive/old-docs/`
 - `ARCHITECTURE.md` - Info merged into docs/
 - `CHANGELOG.md` - Git history is sufficient
-- `CONFIDENCE-SCORE.md` - Merged into FEATURES.md
 - `MODULAR-STRUCTURE.md` - Merged into docs/PROJECT-STRUCTURE.md
 - `PROJECT-SUMMARY.md` - Redundant with README
 - `QUICK-REFERENCE.md` - Merged into README

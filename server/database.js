@@ -14,32 +14,25 @@ const createOrdersTable = () => {
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       order_number TEXT UNIQUE NOT NULL,
+      customer_name TEXT,
       customer_phone TEXT,
       items TEXT NOT NULL,
       special_instructions TEXT,
       status TEXT DEFAULT 'pending',
       orderType TEXT,
-      address TEXT,
+      street TEXT,
+      suburb TEXT,
+      postcode TEXT,
+      unit TEXT,
+      delivery_notes TEXT,
       payment_status TEXT DEFAULT 'cod',
       is_partial INTEGER DEFAULT 0,
+      total_amount REAL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `;
   db.exec(sql);
-  
-  // Add new columns to existing tables if they don't exist
-  try {
-    db.exec(`ALTER TABLE orders ADD COLUMN payment_status TEXT DEFAULT 'cod'`);
-  } catch (e) { /* Column already exists */ }
-  
-  try {
-    db.exec(`ALTER TABLE orders ADD COLUMN is_partial INTEGER DEFAULT 0`);
-  } catch (e) { /* Column already exists */ }
-  
-  try {
-    db.exec(`ALTER TABLE orders ADD COLUMN confidence_score REAL`);
-  } catch (e) { /* Column already exists */ }
   
   console.log('✅ Orders table ready');
 };
@@ -52,8 +45,8 @@ const dbOperations = {
   // Create new order
   createOrder: (orderData) => {
     const stmt = db.prepare(`
-      INSERT INTO orders (order_number, customer_phone, items, special_instructions, status, orderType, address, payment_status, is_partial, confidence_score)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO orders (order_number, customer_name, customer_phone, items, special_instructions, status, orderType, street, suburb, postcode, unit, delivery_notes, payment_status, is_partial, total_amount)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     
     // Convert is_partial to integer (handle boolean, number, or undefined)
@@ -64,15 +57,20 @@ const dbOperations = {
     
     const info = stmt.run(
       orderData.order_number,
+      orderData.customer_name || null,
       orderData.customer_phone || null,
       JSON.stringify(orderData.items),
       orderData.special_instructions || null,
       orderData.status || 'pending',
       orderData.orderType || 'delivery',
-      orderData.address || null,
+      orderData.street || null,
+      orderData.suburb || null,
+      orderData.postcode || null,
+      orderData.unit || null,
+      orderData.delivery_notes || null,
       orderData.payment_status || 'cod',
       isPartialValue,
-      orderData.confidence_score || null
+      orderData.total_amount || 0
     );
     
     return dbOperations.getOrderById(info.lastInsertRowid);
@@ -181,7 +179,7 @@ const dbOperations = {
   getTodaysOrders: () => {
     const stmt = db.prepare(`
       SELECT * FROM orders 
-      WHERE DATE(created_at) = DATE('now', 'localtime')
+      WHERE DATE(created_at, 'localtime') = DATE('now', 'localtime')
       ORDER BY created_at DESC
     `);
     const orders = stmt.all();
