@@ -1,0 +1,2 @@
+# Scraped menu page used as parser input; keep it out of the language stats
+artifacts/** linguist-vendored
